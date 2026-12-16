@@ -1,330 +1,382 @@
 # ------------------------------------------------------------------------------------------
 #   Note à moi-même : Reprendre les codes déjà fait dans les Ateliers et TP2/TP3 pour avoir une base.
+#       MAIS tout mettre les variables et autres en ANGLAIS.
 # ------------------------------------------------------------------------------------------
 
 # ------------------------------------------------------------------------------------------
-#   Maya
+#                                      1. Maya
 # ------------------------------------------------------------------------------------------
 import maya.OpenMayaUI as omui
 from shiboken6 import wrapInstance
 
 
 # ------------------------------------------------------------------------------------------
-#   PySide6
+#                                      2. PySide6
 # ------------------------------------------------------------------------------------------
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QWidget,
     QLabel,
     QVBoxLayout,
     QHBoxLayout,
-    QGridLayout,
-    QPushButton,
-    QSlider,
     QSpinBox,
-    QCheckBox    
+    QCheckBox,
+    QGroupBox,
+    QSlider,
+    QPushButton,
+    QMessageBox
 )
 
-from . import maya_cmds                                 # Import relatif dans le package actuel
+from . import maya_cmds                                 # Relative import in the current package
 
-# Fait que le popup de l'outil soit tjs
-# apparent dans maya même si on clique à côté
+
+# ------------------------------------------------------------------------------------------
+#                                        3. ALWAYS ON TOP
+# ------------------------------------------------------------------------------------------
+# The tool's popup remains visible in Maya
+#       even if you click next to it
 def maya_main_window():
     pointer = omui.MQtUtil.mainWindow()
     return wrapInstance(int(pointer), QWidget)
 
 
+# ------------------------------------------------------------------------------------------
+#                                       4. DESTROYER CLASS
+# ------------------------------------------------------------------------------------------
 class Destroyer(QWidget):
 
     def __init__(self):
-        super().__init__(maya_main_window())            # Va avec les def maya_main_window() ci-haut.
+        super().__init__(maya_main_window())            # Go with the def maya_main_window() function above.
         self.setWindowFlags(Qt.Window)
 
-        # Titre de la fenêtre & ses dimensions
-        self.setWindowTitle("Destroyer")
-        self.resize(450, 600)
+        # Window title and dimensions
+        self.setWindowTitle("DESTROYER")
+        self.resize(400, 300)
 
-        self.create_ui()                                # Création de l'interface
+        self.fragments = []                             # Variable that preserves the fragments
+        self.source_mesh = None
+
+        # Preview update timer
+        self.preview_timer = QTimer(self)
+        self.preview_timer.setSingleShot(True)
+        self.preview_timer.setInterval(200)
+        self.preview_timer.timeout.connect(self.update_preview)
+
+        self.create_ui()                                # Create the interface
 
 #                       --------------------
 
-    # Création de l'interface utilisateur PySide6
+    # Create the PySide6 user interface
     def create_ui(self):
         # Layout principal vertical
         layout = QVBoxLayout(self)
 
-# ------------------------------------------------------------------------------------------
-#                                    PARAMÈTRES GÉNÉRAUX
-# ------------------------------------------------------------------------------------------
-#   Info utile à savoir :
-#   - QLabel = Affiche un texte dans l'interface
-#   - QVBoxLayout = Organise les éléments verticalement, un sous l'autre
-#   - QSpinBox = Champ éditable pour entrer un nombre entier
-#   - QDoubleSpinBox = Champ éditable pour entrer un nombre décimal
-#   - QGridLayout = Permet d'organiser les éléments en lignes et colonnes
-#   - layout.addWidget() = Ajoute un élément au layout principal
-#   - setRange(min, max) = Définit la valeur minimale et maximale permise
-#   - setValue() = Définit la valeur affichée par défaut
-# ------------------------------------------------------------------------------------------
-#                           (principe des widgets de l'Atelier 4)
-
-        # Titre de la section
-        titre = QLabel("Paramètres de l'animation")
-        layout.addWidget(titre)
-
-        # Durée de l'animation en frames
-        self.duree_spin = QSpinBox()                    # Crée la case éditable
-        self.duree_spin.setRange(1, 1000)               # Range min/max de 1 à 1000 frames
-        self.duree_spin.setValue(120)                   # Valeur par défaut de 120 frames
-
-        # Crée la ligne du texte (label) et du spinbox au layout vertical
-        layout.addWidget(QLabel("Durée de l'animation (frames)"))
-        layout.addWidget(self.duree_spin)
-
-        # Intervalle entre les clés
-        self.intervalle_spin = QSpinBox()               # Crée le champ éditable
-        self.intervalle_spin.setRange(1, 1000)          # Range min/max de 1 à 1000 frames
-        self.intervalle_spin.setValue(10)               # Valeur par défaut de 10 frames
-
-        # Crée la ligne du texte (label) et du spinbox au layout vertical
-        layout.addWidget(QLabel("Intervalle entre les clés (frames)"))
-        layout.addWidget(self.intervalle_spin)
 
 # ------------------------------------------------------------------------------------------
-#                                       TRANSLATION
+#                                      5. GENERAL PARAMETERS
 # ------------------------------------------------------------------------------------------
-#   Info utile à savoir :
-#   - Les valeurs Min/Max déterminent les limites aléatoires possibles pour chaque axe de translation.
-#   - Les axes XYZ sont configurés indépendamment.
-#   - setDecimals() = Définit le nombre de chiffres après la virgule
-#   - setSingleStep() = Définit l'incrément lorsqu'on utilise les flèches du champ
-# ------------------------------------------------------------------------------------------
-#               (principe des grilles et des champs Min/Max de l'Atelier 4)
-    
-        # Titre de la section
-        titre_translation = QLabel("Translation")
-        layout.addWidget(titre_translation)
+        group_general = QGroupBox("General Parameters")
+        general_layout = QVBoxLayout(group_general)
 
-        # Création de la grille pour organiser les axes et les valeurs Min/Max
-        grille_translation = QGridLayout()
-        layout.addLayout(grille_translation)
+        # General parameters description
+        general_description = QLabel("(FRACTURE : Original mesh only | EXPLOSION : Can be regenerated after Undo)")
+        general_description.setStyleSheet("color: white; font-size: 12px;")
 
-        # Titres des colonnes
-        grille_translation.addWidget(QLabel("Axe"), 0, 0)
-        grille_translation.addWidget(QLabel("Min"), 0, 1)
-        grille_translation.addWidget(QLabel("Max"), 0, 2)
+        general_layout.addWidget(general_description)
 
-        # Création des champs pour l'axe X
-        self.translation_x_min = QDoubleSpinBox()
-        self.translation_x_min.setRange(-1000, 1000)
-        self.translation_x_min.setValue(-10)
-        self.translation_x_min.setDecimals(2)
-        self.translation_x_min.setSingleStep(0.1)
+# SEED                  --------------------
+        seed_layout = QHBoxLayout()
+        seed_label = QLabel("Random Seed :")
 
-        self.translation_x_max = QDoubleSpinBox()
-        self.translation_x_max.setRange(-1000, 1000)
-        self.translation_x_max.setValue(10)
-        self.translation_x_max.setDecimals(2)
-        self.translation_x_max.setSingleStep(0.1)
+        self.seed_spin = QSpinBox()
+        self.seed_spin.setRange(0, 999999)
+        self.seed_spin.setValue(42)
 
-        # Création des champs pour l'axe Y
-        self.translation_y_min = QDoubleSpinBox()
-        self.translation_y_min.setRange(-1000, 1000)
-        self.translation_y_min.setValue(-10)
-        self.translation_y_min.setDecimals(2)
-        self.translation_y_min.setSingleStep(0.1)
+        seed_layout.addWidget(seed_label)
+        seed_layout.addWidget(self.seed_spin)
 
-        self.translation_y_max = QDoubleSpinBox()
-        self.translation_y_max.setRange(-1000, 1000)
-        self.translation_y_max.setValue(10)
-        self.translation_y_max.setDecimals(2)
-        self.translation_y_max.setSingleStep(0.1)
+        general_layout.addLayout(seed_layout)
 
-        # Création des champs pour l'axe Z
-        self.translation_z_min = QDoubleSpinBox()
-        self.translation_z_min.setRange(-1000, 1000)
-        self.translation_z_min.setValue(-10)
-        self.translation_z_min.setDecimals(2)
-        self.translation_z_min.setSingleStep(0.1)
+        layout.addWidget(group_general)
 
-        self.translation_z_max = QDoubleSpinBox()
-        self.translation_z_max.setRange(-1000, 1000)
-        self.translation_z_max.setValue(10)
-        self.translation_z_max.setDecimals(2)
-        self.translation_z_max.setSingleStep(0.1)
-
-        # Ajout des axes et des champs Min/Max dans la grille
-        grille_translation.addWidget(QLabel("X"), 1, 0)
-        grille_translation.addWidget(self.translation_x_min, 1, 1)
-        grille_translation.addWidget(self.translation_x_max, 1, 2)
-
-        grille_translation.addWidget(QLabel("Y"), 2, 0)
-        grille_translation.addWidget(self.translation_y_min, 2, 1)
-        grille_translation.addWidget(self.translation_y_max, 2, 2)
-
-        grille_translation.addWidget(QLabel("Z"), 3, 0)
-        grille_translation.addWidget(self.translation_z_min, 3, 1)
-        grille_translation.addWidget(self.translation_z_max, 3, 2)
 
 # ------------------------------------------------------------------------------------------
-#                                      ROTATION
+#                                      6. FRACTURE PARAMETERS
 # ------------------------------------------------------------------------------------------
-#   Info utile à savoir :
-#   - IDEM à TRANSLATION
-#   - Les valeurs de rotation sont exprimées en degrés.
-# ------------------------------------------------------------------------------------------
-#           (même principe que Translation, adapté aux valeurs de rotation)
+        group_fracture = QGroupBox("Fracture Parameters")
+        fracture_layout = QVBoxLayout(group_fracture)
 
-        # Titre de la section
-        titre_rotation = QLabel("Rotation")
-        layout.addWidget(titre_rotation)
+# FRACTURE              --------------------
+        fracture_quantity_layout = QHBoxLayout()
+        fracture_label = QLabel("Fracture Quantity :")
 
-        # Création de la grille pour organiser les axes et les valeurs Min/Max
-        grille_rotation = QGridLayout()
-        layout.addLayout(grille_rotation)
+        self.intensity_slider, self.intensity_spin = self.create_slider_control(1, 1000, 42)
 
-        # Titres des colonnes
-        grille_rotation.addWidget(QLabel("Axe"), 0, 0)
-        grille_rotation.addWidget(QLabel("Min"), 0, 1)
-        grille_rotation.addWidget(QLabel("Max"), 0, 2)
+        fracture_quantity_layout.addWidget(fracture_label)
+        fracture_quantity_layout.addWidget(self.intensity_slider)
+        fracture_quantity_layout.addWidget(self.intensity_spin)
 
-        # Création des champs pour l'axe X
-        self.rotation_x_min = QDoubleSpinBox()
-        self.rotation_x_min.setRange(-360, 360)
-        self.rotation_x_min.setValue(-45)
-        self.rotation_x_min.setDecimals(2)
-        self.rotation_x_min.setSingleStep(1)
+        fracture_layout.addLayout(fracture_quantity_layout)       
 
-        self.rotation_x_max = QDoubleSpinBox()
-        self.rotation_x_max.setRange(-360, 360)
-        self.rotation_x_max.setValue(45)
-        self.rotation_x_max.setDecimals(2)
-        self.rotation_x_max.setSingleStep(1)
+# MATERIAL              --------------------
+        # Preservation of the material of the interior faces
+        self.original_material_checkbox = QCheckBox("Keep the original material")
+        self.original_material_checkbox.setChecked(True)
 
-        # Création des champs pour l'axe Y
-        self.rotation_y_min = QDoubleSpinBox()
-        self.rotation_y_min.setRange(-360, 360)
-        self.rotation_y_min.setValue(-180)
-        self.rotation_y_min.setDecimals(2)
-        self.rotation_y_min.setSingleStep(1)
+        fracture_layout.addWidget(self.original_material_checkbox)
 
-        self.rotation_y_max = QDoubleSpinBox()
-        self.rotation_y_max.setRange(-360, 360)
-        self.rotation_y_max.setValue(180)
-        self.rotation_y_max.setDecimals(2)
-        self.rotation_y_max.setSingleStep(1)
+# FRACTURE BUTTON       --------------------
+        self.fracture_button = QPushButton("Fracture Object")
+        fracture_layout.addWidget(self.fracture_button)
+        self.fracture_button.clicked.connect(self.fracture_object)
 
-        # Création des champs pour l'axe Z
-        self.rotation_z_min = QDoubleSpinBox()
-        self.rotation_z_min.setRange(-360, 360)
-        self.rotation_z_min.setValue(-45)
-        self.rotation_z_min.setDecimals(2)
-        self.rotation_z_min.setSingleStep(1)
+        layout.addWidget(group_fracture)
 
-        self.rotation_z_max = QDoubleSpinBox()
-        self.rotation_z_max.setRange(-360, 360)
-        self.rotation_z_max.setValue(45)
-        self.rotation_z_max.setDecimals(2)
-        self.rotation_z_max.setSingleStep(1)
-
-        # Ajout des axes et des champs Min/Max dans la grille
-        grille_rotation.addWidget(QLabel("X"), 1, 0)
-        grille_rotation.addWidget(self.rotation_x_min, 1, 1)
-        grille_rotation.addWidget(self.rotation_x_max, 1, 2)
-
-        grille_rotation.addWidget(QLabel("Y"), 2, 0)
-        grille_rotation.addWidget(self.rotation_y_min, 2, 1)
-        grille_rotation.addWidget(self.rotation_y_max, 2, 2)
-
-        grille_rotation.addWidget(QLabel("Z"), 3, 0)
-        grille_rotation.addWidget(self.rotation_z_min, 3, 1)
-        grille_rotation.addWidget(self.rotation_z_max, 3, 2)
 
 # ------------------------------------------------------------------------------------------
-#                                    SCALE
+#                                    7.EXPLOSION PARAMETERS
 # ------------------------------------------------------------------------------------------
-#   Info utile à savoir :
-#   - IDEM à TRANSLATION
-#   - Une valeur de 1 représente la taille originale de l'objet.
-#   - Une valeur de 2 double la taille et une valeur de 0.5 réduit la taille de moitié.
-# ------------------------------------------------------------------------------------------
-#           (même principe que Translation, adapté aux valeurs du scale)
+        group_explosion = QGroupBox("Explosion Parameters")
+        explosion_layout = QVBoxLayout(group_explosion)
 
-        # Titre de la section
-        titre_scale = QLabel("Scale")
-        layout.addWidget(titre_scale)
+# EXPLOSION STRENGTH    --------------------
+        explosion_strength_layout = QHBoxLayout()
+        explosion_strength_label = QLabel("Explosion Strength :")
 
-        # Création de la grille pour organiser les axes et les valeurs Min/Max
-        grille_scale = QGridLayout()
-        layout.addLayout(grille_scale)
+        self.explosion_strength_slider, self.explosion_strength_spin = self.create_slider_control(1, 100, 42)
 
-        # Titres des colonnes
-        grille_scale.addWidget(QLabel("Axe"), 0, 0)
-        grille_scale.addWidget(QLabel("Min"), 0, 1)
-        grille_scale.addWidget(QLabel("Max"), 0, 2)
+        explosion_strength_layout.addWidget(explosion_strength_label)
+        explosion_strength_layout.addWidget(self.explosion_strength_slider)
+        explosion_strength_layout.addWidget(self.explosion_strength_spin)
 
-        # Création des champs pour l'axe X
-        self.scale_x_min = QDoubleSpinBox()
-        self.scale_x_min.setRange(0.01, 10)
-        self.scale_x_min.setValue(0.8)
-        self.scale_x_min.setDecimals(2)
-        self.scale_x_min.setSingleStep(0.1)
+        explosion_layout.addLayout(explosion_strength_layout)
 
-        self.scale_x_max = QDoubleSpinBox()
-        self.scale_x_max.setRange(0.01, 10)
-        self.scale_x_max.setValue(1.2)
-        self.scale_x_max.setDecimals(2)
-        self.scale_x_max.setSingleStep(0.1)
+# EXPLOSION DIRECTION   --------------------
+        direction_label = QLabel("Explosion Direction (World)")
+        explosion_layout.addWidget(direction_label)
 
-        # Création des champs pour l'axe Y
-        self.scale_y_min = QDoubleSpinBox()
-        self.scale_y_min.setRange(0.01, 10)
-        self.scale_y_min.setValue(0.8)
-        self.scale_y_min.setDecimals(2)
-        self.scale_y_min.setSingleStep(0.1)
+# INVERT AXIS           --------------------
+        self.invert_axis_checkbox = QCheckBox("Invert Axis")
+        self.invert_axis_checkbox.setChecked(False)
 
-        self.scale_y_max = QDoubleSpinBox()
-        self.scale_y_max.setRange(0.01, 10)
-        self.scale_y_max.setValue(1.2)
-        self.scale_y_max.setDecimals(2)
-        self.scale_y_max.setSingleStep(0.1)
+        explosion_layout.addWidget(self.invert_axis_checkbox)
 
-        # Création des champs pour l'axe Z
-        self.scale_z_min = QDoubleSpinBox()
-        self.scale_z_min.setRange(0.01, 10)
-        self.scale_z_min.setValue(0.8)
-        self.scale_z_min.setDecimals(2)
-        self.scale_z_min.setSingleStep(0.1)
+# AXIS SELECTION        --------------------
+        axis_layout = QHBoxLayout()
 
-        self.scale_z_max = QDoubleSpinBox()
-        self.scale_z_max.setRange(0.01, 10)
-        self.scale_z_max.setValue(1.2)
-        self.scale_z_max.setDecimals(2)
-        self.scale_z_max.setSingleStep(0.1)
+        self.axis_x_checkbox = QCheckBox("X")
+        self.axis_y_checkbox = QCheckBox("Y")
+        self.axis_z_checkbox = QCheckBox("Z")
 
-        # Ajout des axes et des champs Min/Max dans la grille
-        grille_scale.addWidget(QLabel("X"), 1, 0)
-        grille_scale.addWidget(self.scale_x_min, 1, 1)
-        grille_scale.addWidget(self.scale_x_max, 1, 2)
+        self.axis_x_checkbox.setChecked(True)
+        self.axis_y_checkbox.setChecked(True)
+        self.axis_z_checkbox.setChecked(True)
 
-        grille_scale.addWidget(QLabel("Y"), 2, 0)
-        grille_scale.addWidget(self.scale_y_min, 2, 1)
-        grille_scale.addWidget(self.scale_y_max, 2, 2)
+        axis_layout.addWidget(self.axis_x_checkbox)
+        axis_layout.addWidget(self.axis_y_checkbox)
+        axis_layout.addWidget(self.axis_z_checkbox)
 
-        grille_scale.addWidget(QLabel("Z"), 3, 0)
-        grille_scale.addWidget(self.scale_z_min, 3, 1)
-        grille_scale.addWidget(self.scale_z_max, 3, 2)
+        explosion_layout.addLayout(axis_layout)
+
+        # Prevent the user from disabling all three axes
+        self.axis_x_checkbox.clicked.connect(self.validate_axis_selection)
+        self.axis_y_checkbox.clicked.connect(self.validate_axis_selection)
+        self.axis_z_checkbox.clicked.connect(self.validate_axis_selection)
+
+# EXPLOSION BUTTON      --------------------
+        self.physics_button = QPushButton("Create Explosions")
+        explosion_layout.addWidget(self.physics_button)
+        self.physics_button.clicked.connect(self.create_explosion_physics)
+
+        layout.addWidget(group_explosion)
+
 
 # ------------------------------------------------------------------------------------------
-#                                    GÉNÉRATION
+#                                 8.LIVE PREVIEW CONNECTIONS
 # ------------------------------------------------------------------------------------------
-#   Info utile à savoir :
-#   - QPushButton = Bouton cliquable
+        self.intensity_slider.valueChanged.connect(
+            self.schedule_preview_update
+        )
+        self.seed_spin.valueChanged.connect(
+            self.schedule_preview_update
+        )
+
+
 # ------------------------------------------------------------------------------------------
-#                       (principe des boutons de l'Atelier 6)
+#                                    9. AXIS VALIDATION
+# ------------------------------------------------------------------------------------------
+    # Make sure at least one axis remains selected
+    def validate_axis_selection(self):
 
-        # Bouton pour générer une nouvelle animation
-        self.bouton_generation = QPushButton("Générer l'animation")     # Crée le bouton
-        layout.addWidget(self.bouton_generation)                        # Affiche le bouton
-        self.bouton_generation.clicked.connect(self.lancer_generation)  # Connecte le bouton
+        if not self.axis_x_checkbox.isChecked():
+            if not self.axis_y_checkbox.isChecked():
+                if not self.axis_z_checkbox.isChecked():
 
+                    axis_checkbox = self.sender()
+                    axis_checkbox.setChecked(True)
+
+
+# ------------------------------------------------------------------------------------------
+#                                    10.LIVE PREVIEW
+# ------------------------------------------------------------------------------------------
+        # Schedule a live preview update
+    def schedule_preview_update(self):
+
+        self.preview_timer.start()
+
+    # Update the fracture preview
+    def update_preview(self):
+
+        try:
+            if self.source_mesh is None:
+                self.source_mesh = maya_cmds.get_selected_mesh()
+
+            maya_cmds.create_fracture_preview(
+                self.source_mesh,
+                self.intensity_slider.value(),
+                self.seed_spin.value()
+            )
+
+        except RuntimeError as error:
+            print("Fracture Preview:", error)
+
+
+# ------------------------------------------------------------------------------------------
+#                                    11.FRACTURE OPERATION
+# ------------------------------------------------------------------------------------------
+    def fracture_object(self):
+
+        # Start CTRL+Z
+        maya_cmds.cmds.undoInfo(
+            openChunk=True,
+            chunkName="Destroyer Fracture"
+        )
+        try:
+            # Prevent fracturing an existing Destroyer group
+            if maya_cmds.is_selected_fracture_group():
+                raise RuntimeError(
+                    "You cannot fracture an existing Destroyer group. "
+                    "Please select the original mesh."
+                )
+
+            # Get and validate the selected mesh
+            mesh = self.source_mesh
+
+            if mesh is None:
+                mesh = maya_cmds.get_selected_mesh()
+
+            maya_cmds.clear_fracture_preview(mesh)
+            maya_cmds.validate_mesh(mesh)
+
+            # Check material assignments
+            materials = maya_cmds.get_mesh_materials(mesh)
+            keep_original_material = self.original_material_checkbox.isChecked()
+
+            if keep_original_material and len(materials) > 1:
+
+                QMessageBox.warning(
+                    self,
+                    "Material Warning",
+                    "The selected object has multiple materials assigned.\n\n"
+                    "Please uncheck \"Keep the original material\" "
+                    "to use a single new material for the interior faces."
+                )
+                return
+
+            # Generate Voronoi seed points
+            seed_points = maya_cmds.generate_seed_points(
+                mesh,
+                self.intensity_slider.value(),
+                self.seed_spin.value()
+            )
+
+            # Create Voronoi cells
+            cells = maya_cmds.create_voronoi_cells(
+                mesh,
+                seed_points
+            )
+
+            # Create final fragments
+            fragments = maya_cmds.fracture_mesh(
+                mesh,
+                cells,
+                keep_original_material
+            )
+
+            if not fragments:
+                raise RuntimeError("No fragments were generated.")
+
+            self.fragments = fragments
+            self.source_mesh = None
+
+            QMessageBox.information(
+                self,
+                "Destroyer",
+                "{} fragments successfully created.".format(len(fragments))
+            )
+
+        except RuntimeError as error:
+            QMessageBox.critical(self, "Destroyer Error", str(error))
+
+        # Close CTRL+Z
+        finally:
+            maya_cmds.cmds.undoInfo(closeChunk=True)
+
+
+# ------------------------------------------------------------------------------------------
+#                                    12.EXPLOSION PHYSICS
+# ------------------------------------------------------------------------------------------
+    # Create Bullet explosion physics
+    def create_explosion_physics(self):
+
+        # Start CTRL+Z
+        maya_cmds.cmds.undoInfo(
+            openChunk=True,
+            chunkName="Destroyer Explosion Physics"
+        )        
+
+        try:
+            # Get the selected fracture group and its fragments
+            fracture_group, fragments = maya_cmds.get_selected_fracture_group()
+
+            created_bodies = maya_cmds.create_explosion_physics(
+                fragments,
+                self.explosion_strength_spin.value()
+            )
+
+            QMessageBox.information(
+                self,
+                "Destroyer",
+                "{} Bullet rigid bodies successfully created for {}.".format(
+                    len(created_bodies),
+                    fracture_group.split("|")[-1]
+                )
+            )
+
+        except RuntimeError as error:
+            QMessageBox.critical(self, "Destroyer Error", str(error))
+
+        # Close CTRL+Z
+        finally:
+            maya_cmds.cmds.undoInfo(closeChunk=True)
+
+
+# ------------------------------------------------------------------------------------------
+#                                    13. SLIDER CONTROL
+# ------------------------------------------------------------------------------------------
+    # Create a slider with a sync numeric field
+    def create_slider_control(self, minimum, maximum, default_value):
+
+        slider = QSlider(Qt.Horizontal)
+        slider.setRange(minimum, maximum)
+        slider.setValue(default_value)
+
+        spin_box = QSpinBox()
+        spin_box.setRange(minimum, maximum)
+        spin_box.setValue(default_value)
+
+        # Sync the slider and numeric field
+        slider.valueChanged.connect(spin_box.setValue)
+        spin_box.valueChanged.connect(slider.setValue)
+
+        return slider, spin_box
