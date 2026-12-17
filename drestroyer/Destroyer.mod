@@ -1,5 +1,5 @@
 # Module version
-+ Destroyer 1.0.0 .
++ Destroyer 1.0.0 ./Destroyer
 
 # Python script path / Allows Python to find our destroyer package and import it
 PYTHONPATH +:= scripts

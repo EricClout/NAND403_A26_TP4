@@ -1,44 +1,98 @@
 # Destroyer
 
-Petit module Maya développé pour le TP4 du cours NAND403. Il ajoute une shelf **Destroyer** avec un bouton qui ouvre une fenêtre PySide6 permettant de créer des fragments à partir d'un objet polygonal dans la scène Maya, puis de leur appliquer une simulation physique avec Bullet pour créer une explosion.
+**Destroyer** est un module développé pour Autodesk Maya 2025 dans le cadre du TP4 du cours NAND403.
 
-## Installation / À VALIDER À LA FIN
+Il ajoute une interface graphique PySide6 permettant de fracturer un objet polygonal en plusieurs fragments à l'aide d'une méthode de découpage Voronoï, puis de préparer une simulation d'explosion physique à l'aide du moteur Bullet intégré à Maya.
 
-1. Copiez **`Destroyer.mod`** et le dossier **`Destroyer`** dans le dossier `modules` de Maya, côte à côte : `C:\Users\<nom>\Documents\maya\modules`
+>L'outil permet notamment de :
+1. Générer des fragments à partir d'un mesh polygonal.
+2. Prévisualiser la fragmentation en temps réel.
+3. Contrôler la quantité de fragments et la génération aléatoire.
+4. Gérer les matériaux des surfaces extérieures et intérieures.
+5. Configurer la force et la direction d'une explosion (World).
+6. Créer des corps rigides Bullet pour les fragments.
+7. Annuler les opérations avec CTRL + Z dans Maya.
+
+## Installation / Structure des fichiers
+>Pour installer correctement Destroyer, le fichier `Destroyer.mod et le dossier Destroyer` doivent être placés au même niveau, directement dans le dossier `modules` de Maya. (contient les sous-dossiers icons et scripts.)
+
 >Note : Si le dossier `modules` n'existe pas, créez-le.
-2. Redémarrez Maya complètement (un module n'est lu qu'au démarrage).
-3. Un onglet **Destroyer** apparaît dans la shelf.
+1. Copiez **`Destroyer.mod`** et le dossier **`Destroyer`** dans le dossier `modules` de Maya, côte à côte : `C:\Users\<user>\Documents\maya\modules`
+2. Redémarrez Maya complètement (un module n'est lu qu'au démarrage du logiciel).
+3. Un onglet **Destroyer** apparaît dans la shelf avec le bouton de l'outil.
 
-## Utilisation / À VALIDER À LA FIN
+## Interface & Utilisation
 
 1. Cliquez sur l'onglet **Destroyer** de la shelf, puis sur le bouton **Destroyer**.
-2. Sélectionnez un objet polygonal dans la scène Maya.
-3. Réglez la quantité de fragments et la seed aléatoire.
+2. Sélectionnez un objet polygonal dans la scène Maya. \ (L'objet sélectionné doit être le mesh original et non être le parent d'un groupe de plusieurs meshes.)
+3. *Réglez la quantité de fragments et la seed aléatoire. \ (Valeurs des quantités de fragments "1 à 1000" et de la seed "0 à 999999".)
 4. Cochez ou non le paramètre du matériau selon vos besoins.
->    4.1 Coché   -> Conserve le même matériau qu'à l'extérieur.
->    4.2 Décoché -> Crée un nouveau matériau unique pour toutes les nouvelles faces intérieures.
+    * 4.1 Coché   -> Conserve le même matériau qu'à l'extérieur.
+    * 4.2 Décoché -> Crée un nouveau matériau unique pour toutes les nouvelles faces intérieures.
 5. Cliquez sur **Fracture Object** pour générer les fragments.
 6. Sélectionnez un groupe de fragments créé dont le nom se termine par **_Destroyer** ou **_Destroyer suivi d'un numéro**.
-7. Réglez l'**Explosion Strength**, puis cliquez sur **Setup Explosion Physics** pour préparer la simulation physique.
-8. Cliquez sur **Play** dans la **timeline** de Maya pour voir les fragments réagir à la simulation.
->Important : Chaque nouvelle fracture doit être créée à partir du mesh original.
+7. Réglez l'**Explosion Strength** \ (`Valeur de la force de l'explosion "1 à 100")
+8. Choisissez la direction de la propulsion. Les trois axes (XYZ) sont disponibles avec possibilité de combinaison multiple.
+    * Invert Axis : Inverse la direction des axes sélectionnés afin de modifier le sens de l'explosion.
+9. Cliquez sur **Create Explosions** pour préparer la simulation physique puis cliquez sur **Play** dans la **timeline** de Maya pour voir les fragments réagir à la simulation.
+
+>Important : Chaque nouvelle fracture doit être créée à partir du mesh original, un mesh à la fois.
 
 ## Bullet Solver
 
-`**Destroyer** crée automatiquement un **Bullet Solver** lors de la configuration de la première simulation physique.`
-Ce même **Bullet Solver** est réutilisé pour `toutes les explosions créées dans la scène` avec l'outil. Il ne faut donc pas le supprimer, puisqu'il est nécessaire au fonctionnement des simulations physiques des différents groupes de fragments.
+**Destroyer** crée automatiquement un **Bullet Solver** lors de la configuration de la première simulation physique.
+
+Ce même **Bullet Solver** est réutilisé pour toutes les explosions créées dans la scène avec l'outil.
+>Important : Ne pas supprimer le Bullet Solver, puisqu'il est nécessaire au fonctionnement de toutes les simulations physiques.
 
 ## Annulation (CTRL + Z)
 
 Les opérations effectuées avec **Destroyer** peuvent être annulées avec **CTRL + Z** dans Maya.
-1. Après **Fracture Object**, **CTRL + Z** annule la création du dernier groupe de fragments.
-2. Après **Setup Explosion Physics**, **CTRL + Z** annule la configuration physique du dernier groupe de fragments sélectionné.
+1. Le **Preview** peut être annulé.
+2. Après **Fracture Object**, annule la création du dernier groupe de fragments.
+3. Après **Create Explosions**, annule la configuration physique du dernier groupe de fragments sélectionné tout en laissant le groupe de fragments intact.
 
 ## Limitations
 
-1. Le mesh doit être placé au centre de la scène. Les fragments ont leur propre point de pivot centré.
-2. Destroyer conserve les matériaux existants sur les faces extérieures.
-3. Les faces intérieures peuvent recevoir un seul matériau.
-4. Si le mesh possède plusieurs matériaux, l'outil doit créer un nouveau matériau unique pour les nouvelles faces internes.
-5. Certaines cellules Voronoï peuvent ne pas produire de fragments valides lors des opérations d'intersection. Ces cellules sont ignorées, ce qui peut entraîner un nombre final de fragments inférieur à la quantité demandée et peuvent entraîner la présence de trous dans le résultat final.
-6. à suivre...
+1. Un seul **Preview** peut être fait à la fois.
+2. Un seul objet polygonal original peut être sélectionné à la fois.
+3. Il n'est pas possible de fracturer directement un groupe Destroyer existant.
+4. Les matériaux qui sont pris en compte sont les **standardSurface**
+    * Les faces intérieures peuvent recevoir un seul matériau.
+    * Si le mesh possède plusieurs matériaux, l'option **Keep the original material** doit être décochée.
+5. Certaines cellules Voronoï peuvent ne pas produire de fragments valides lors de la création. Ces cellules sont ignorées, ce qui peut entraîner un nombre final de fragments inférieur à la quantité demandée et peuvent entraîner la présence de trous dans le résultat final.
+7. La génération de fractures complexes ou comportant une très grande quantité de fragments peut augmenter le temps de calcul.
+8. Le moteur **Bullet** doit être disponible dans l'installation de Maya pour utiliser les simulations physiques.
+
+## Avertissement de sécurité Maya
+
+Lors du premier démarrage de Maya après l'installation de Destroyer, Maya peut afficher une fenêtre intitulée **Secure UserSetup Checksum Verification**.
+
+Cette vérification est liée au fichier **userSetup.py**, utilisé pour charger automatiquement la shelf Destroyer.
+
+1. Vérifiez que le chemin du fichier correspond bien à `Destroyer/scripts/userSetup.py`.
+2. Si le fichier provient bien de l'installation de Destroyer, cliquez sur **Yes** pour accepter et enregistrer le nouveau checksum.
+3. Cet avertissement ne devrait plus apparaître tant que le fichier n'est pas modifié.
+
+>Important : Ce fichier est nécessaire pour créer automatiquement la shelf Destroyer au démarrage de Maya.
+
+## Développement
+
+Projet réalisé dans le cadre du TP4 du cours NAND403.
+
+`Environnement de développement` :
+
+1. Autodesk Maya 2025/2026
+2. Python
+3. PySide6
+4. Maya Python API 2.0
+5. Bullet Physics
+6. Visual Studio Code
+
+`Organisation du module` :
+
+1. **main.py** : Point d'entrée de l'application.
+2. **ui.py** : Interface graphique et interactions utilisateur.
+3. **maya_cmds.py** : Fonctions de manipulation de géométrie, fracture Voronoï, matériaux et simulation physique.
+4. **shelf.py** : Création de la shelf et de son bouton.
+5. **userSetup.py** : Chargement automatique de la shelf au démarrage de Maya.

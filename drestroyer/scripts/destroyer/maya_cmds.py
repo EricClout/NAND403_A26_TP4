@@ -36,11 +36,11 @@
 # ------------------------------------------------------------------------------------------
 
 import math
+import random
 
 import maya.cmds as cmds
 import maya.api.OpenMaya as om
 
-import random
 
 # ------------------------------------------------------------------------------------------
 #                                    1. MESH SELECTION
@@ -100,11 +100,11 @@ def get_selected_fracture_group():
     if "_Destroyer" in group_name:
         suffix = group_name.rsplit("_Destroyer", 1)[1]
     else:
-            suffix = None
+        suffix = None
 
     if suffix is None or (suffix != "" and not suffix.isdigit()):
         raise RuntimeError(
-            "Please select a Destroyer fracture group ending with '_Destroyer' or '_Destroyer<number>'."
+            "Please select a Destroyer fracture group ending with '_Destroyer' or '_Destroyer<number>' NOT PREVIEW group."
         )
 
     children = cmds.listRelatives(
@@ -735,6 +735,15 @@ def fracture_mesh(mesh, cells, keep_original_material, apply_materials=True, gro
                 cmds.select(ngon_faces, replace=True)
                 cmds.polyTriangulate()
 
+            # Restore the original material on all fragment faces
+            original_materials = get_mesh_materials(mesh)
+
+            cmds.sets(
+                fragment,
+                edit=True,
+                forceElement=original_materials[0]
+            )
+
             if apply_materials:
 
                 # Assign the material to interior faces
@@ -762,7 +771,7 @@ def fracture_mesh(mesh, cells, keep_original_material, apply_materials=True, gro
             fragments.append(fragment)
 
         except Exception as error:
-
+            
             print(
                 "Intersection failed for cell {:02d}: {}".format(
                     index + 1,
@@ -947,7 +956,15 @@ def check_bullet_plugin():
         )
 
 # 7.2 - Create Explosion Physics
-def create_explosion_physics(fragments, strength):
+def create_explosion_physics(
+    fragments,
+    strength,
+    seed,
+    axis_x,
+    axis_y,
+    axis_z,
+    invert_axis
+):
 
     from maya.app.mayabullet import RigidBody
 
@@ -964,6 +981,14 @@ def create_explosion_physics(fragments, strength):
         (bounds[1] + bounds[4]) / 2,
         (bounds[2] + bounds[5]) / 2
     )
+
+    # Calculate the dimensions of the complete fracture
+    size_x = bounds[3] - bounds[0]
+    size_y = bounds[4] - bounds[1]
+    size_z = bounds[5] - bounds[2]
+
+    # Create a random generator using the selected seed
+    random_generator = random.Random(seed)
 
     created_bodies = []
 
@@ -999,20 +1024,97 @@ def create_explosion_physics(fragments, strength):
             (fragment_bounds[2] + fragment_bounds[5]) / 2
         )
 
-        # Calculate radial explosion direction
-        direction = fragment_center - center
-        direction.y += 0.35
+        # Calculate explosion direction
+        if axis_x and axis_y and axis_z:
 
-        if direction.length() == 0:
-            direction = om.MVector(0, 1, 0)
+            # Radial explosion from the center
+            direction = fragment_center - center
+            direction.y += 0.35
+
+        else:
+
+            # Create a common directional impact
+            direction = om.MVector(0, 0, 0)
+
+            if axis_x:
+                direction.x = 1.0
+
+            if axis_y:
+                direction.y = 1.0
+
+            if axis_z:
+                direction.z = 1.0
+
+        # Reverse the explosion direction if Invert Axis is enabled
+        if invert_axis:
+            direction *= -1
 
         direction.normalize()
 
+        # Add a small variation to the impulse strength
+        variation = random_generator.uniform(2.10, 3.80)
+
+        # Randomly select fragments that receive a weaker impulse
+        fragment_variation = random_generator.random()
+
+        if fragment_variation < 0.4:
+            variation *= 0.1
+
+        direction *= variation
+
+        # Apply directional impact
         impulse = [
-            direction.x * strength * 0.1,
-            direction.y * strength * 0.1,
-            direction.z * strength * 0.1
+            direction.x * strength,
+            direction.y * strength,
+            direction.z * strength
         ]
+
+        # Calculate distance from the impact center
+        distance_x = fragment_center.x - center.x
+        distance_y = fragment_center.y - center.y
+        distance_z = fragment_center.z - center.z
+
+        # Calculate distance on perpendicular axes
+        if axis_x and not axis_y and not axis_z:
+            distance = om.MVector(0, distance_y, distance_z).length()
+            max_distance = om.MVector(0, size_y / 2, size_z / 2).length()
+
+        elif axis_y and not axis_x and not axis_z:
+            distance = om.MVector(distance_x, 0, distance_z).length()
+            max_distance = om.MVector(size_x / 2, 0, size_z / 2).length()
+
+        elif axis_z and not axis_x and not axis_y:
+            distance = om.MVector(distance_x, distance_y, 0).length()
+            max_distance = om.MVector(size_x / 2, size_y / 2, 0).length()
+
+        else:
+            distance = (fragment_center - center).length()
+            max_distance = om.MVector(
+                size_x / 2,
+                size_y / 2,
+                size_z / 2
+            ).length()
+
+        # Calculate the force reduction
+        if max_distance > 0:
+            distance_factor = distance / max_distance
+        else:
+            distance_factor = 0.0
+
+        force_factor = 4.0 - (distance_factor * 2.5)
+
+        if force_factor < 2.5:
+            force_factor = 0.2
+
+        # Reduce only the selected impulse components
+        if axis_x:
+            impulse[0] = impulse[0] * force_factor
+
+        if axis_y:
+            impulse[1] = impulse[1] * force_factor
+
+        if axis_z:
+            impulse[2] = impulse[2] * force_factor
 
         # Create Bullet rigid body
         result = RigidBody.CreateRigidBody.command_shape(

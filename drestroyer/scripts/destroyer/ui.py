@@ -59,7 +59,7 @@ class Destroyer(QWidget):
         # Preview update timer
         self.preview_timer = QTimer(self)
         self.preview_timer.setSingleShot(True)
-        self.preview_timer.setInterval(200)
+        self.preview_timer.setInterval(1000)
         self.preview_timer.timeout.connect(self.update_preview)
 
         self.create_ui()                                # Create the interface
@@ -217,15 +217,22 @@ class Destroyer(QWidget):
 
 
 # ------------------------------------------------------------------------------------------
-#                                    10.LIVE PREVIEW
+#                                    10. LIVE PREVIEW
 # ------------------------------------------------------------------------------------------
-        # Schedule a live preview update
+    # Schedule a live preview update
     def schedule_preview_update(self):
 
         self.preview_timer.start()
 
+
     # Update the fracture preview
     def update_preview(self):
+
+        # Start CTRL+Z
+        maya_cmds.cmds.undoInfo(
+            openChunk=True,
+            chunkName="Destroyer Preview"
+        )
 
         try:
             if self.source_mesh is None:
@@ -239,6 +246,9 @@ class Destroyer(QWidget):
 
         except RuntimeError as error:
             print("Fracture Preview:", error)
+
+        finally:
+            maya_cmds.cmds.undoInfo(closeChunk=True)
 
 
 # ------------------------------------------------------------------------------------------
@@ -341,7 +351,12 @@ class Destroyer(QWidget):
 
             created_bodies = maya_cmds.create_explosion_physics(
                 fragments,
-                self.explosion_strength_spin.value()
+                self.explosion_strength_spin.value(),
+                self.seed_spin.value(),
+                self.axis_x_checkbox.isChecked(),
+                self.axis_y_checkbox.isChecked(),
+                self.axis_z_checkbox.isChecked(),
+                self.invert_axis_checkbox.isChecked()
             )
 
             QMessageBox.information(

@@ -1,24 +1,7 @@
-import os
-
-# ------------------------------------------------------------------------------------------
-#                                    Pour DEBUGGING
-# ------------------------------------------------------------------------------------------
-import sys
-# Add the scripts folder to Python path
-project_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-
-if project_path not in sys.path:
-    sys.path.append(project_path)
-# ------------------------------------------------------------------------------------------
-#
-# ------------------------------------------------------------------------------------------
-
-
+import importlib
 
 from PySide6.QtWidgets import QApplication
-
 from destroyer import ui, maya_cmds
-import importlib
 
 window = None                       # Global variables
 
