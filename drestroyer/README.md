@@ -1,6 +1,6 @@
 # Destroyer
 
-**Destroyer** est un module développé pour Autodesk Maya 2025 dans le cadre du TP4 du cours NAND403.
+**Destroyer** est un module développé pour Autodesk Maya 2025/2026 dans le cadre du TP4 du cours NAND403.
 
 Il ajoute une interface graphique PySide6 permettant de fracturer un objet polygonal en plusieurs fragments à l'aide d'une méthode de découpage Voronoï, puis de préparer une simulation d'explosion physique à l'aide du moteur Bullet intégré à Maya.
 
@@ -14,7 +14,7 @@ Il ajoute une interface graphique PySide6 permettant de fracturer un objet polyg
 7. Annuler les opérations avec CTRL + Z dans Maya.
 
 ## Installation / Structure des fichiers
->Pour installer correctement Destroyer, le fichier `Destroyer.mod et le dossier Destroyer` doivent être placés au même niveau, directement dans le dossier `modules` de Maya. (contient les sous-dossiers icons et scripts.)
+>Pour installer correctement Destroyer, le fichier **`Destroyer.mod`** et le **`dossier Destroyer`** doivent être placés au même niveau, directement dans le dossier **`modules`** de Maya. (contient les sous-dossiers icons et scripts.)
 
 >Note : Si le dossier `modules` n'existe pas, créez-le.
 1. Copiez **`Destroyer.mod`** et le dossier **`Destroyer`** dans le dossier `modules` de Maya, côte à côte : `C:\Users\<user>\Documents\maya\modules`
@@ -30,8 +30,8 @@ Il ajoute une interface graphique PySide6 permettant de fracturer un objet polyg
     * 4.1 Coché   -> Conserve le même matériau qu'à l'extérieur.
     * 4.2 Décoché -> Crée un nouveau matériau unique pour toutes les nouvelles faces intérieures.
 5. Cliquez sur **Fracture Object** pour générer les fragments.
-6. Sélectionnez un groupe de fragments créé dont le nom se termine par **_Destroyer** ou **_Destroyer suivi d'un numéro**.
-7. Réglez l'**Explosion Strength** \ (`Valeur de la force de l'explosion "1 à 100")
+6. Dans l'Outliner, sélectionnez le **groupe parent** se terminant par **_Destroyer** ou **_Destroyer suivi d'un numéro**, pas seulement un fragment isolé.
+7. Réglez l'**Explosion Strength** \ (Valeur de la force de l'explosion "1 à 100")
 8. Choisissez la direction de la propulsion. Les trois axes (XYZ) sont disponibles avec possibilité de combinaison multiple.
     * Invert Axis : Inverse la direction des axes sélectionnés afin de modifier le sens de l'explosion.
 9. Cliquez sur **Create Explosions** pour préparer la simulation physique puis cliquez sur **Play** dans la **timeline** de Maya pour voir les fragments réagir à la simulation.
@@ -54,13 +54,19 @@ Les opérations effectuées avec **Destroyer** peuvent être annulées avec **CT
 
 ## Limitations
 
-1. Un seul **Preview** peut être fait à la fois.
-2. Un seul objet polygonal original peut être sélectionné à la fois.
-3. Il n'est pas possible de fracturer directement un groupe Destroyer existant.
-4. Les matériaux qui sont pris en compte sont les **standardSurface**
+1. Mesh unique et étanche : 1 seul mesh polygonal dans l'Outliner (pas de groupe), volume fermé (watertight) sans coque ouverte, manifold, normales vers l'extérieur, Delete History + Freeze Transformations.
+    * Conseil : lancer Mesh > Cleanup (cocher Non-manifold geometry et Lamina faces) en cas d'échec booléen.
+* Si le modèle est composé de plusieurs pièces, fusionnez-les par union booléenne (polyBoolOp), pas uniquement avec **Combine**.
+* Un seul mesh original peut être sélectionné à la fois.
+2. 
+3. Un seul **Preview** peut être fait à la fois.
+4. Il n'est pas possible de relancer **Fracture Object** directement sur un groupe `*_Destroyer` déjà fracturé, repartez toujours du mesh original.
+5. Les matériaux pris en charge sont les **standardSurface**
+    * Les meshes peuvent utiliser plusieurs matériaux, à condition que toutes leurs faces soient couvertes.
+        * Un mesh contenant une ou plusieurs faces sans matériau peut entraîner une perte de l'assignation des matériaux extérieurs lors de la fracture.
     * Les faces intérieures peuvent recevoir un seul matériau.
     * Si le mesh possède plusieurs matériaux, l'option **Keep the original material** doit être décochée.
-5. Certaines cellules Voronoï peuvent ne pas produire de fragments valides lors de la création. Ces cellules sont ignorées, ce qui peut entraîner un nombre final de fragments inférieur à la quantité demandée et peuvent entraîner la présence de trous dans le résultat final.
+6. Certaines cellules Voronoï peuvent ne pas produire de fragments valides lors de la création. Ces cellules sont ignorées, ce qui peut entraîner un nombre final de fragments inférieur à la demande et l'apparition de trous.
 7. La génération de fractures complexes ou comportant une très grande quantité de fragments peut augmenter le temps de calcul.
 8. Le moteur **Bullet** doit être disponible dans l'installation de Maya pour utiliser les simulations physiques.
 
@@ -81,7 +87,6 @@ Cette vérification est liée au fichier **userSetup.py**, utilisé pour charger
 Projet réalisé dans le cadre du TP4 du cours NAND403.
 
 `Environnement de développement` :
-
 1. Autodesk Maya 2025/2026
 2. Python
 3. PySide6
@@ -90,9 +95,8 @@ Projet réalisé dans le cadre du TP4 du cours NAND403.
 6. Visual Studio Code
 
 `Organisation du module` :
-
 1. **main.py** : Point d'entrée de l'application.
 2. **ui.py** : Interface graphique et interactions utilisateur.
-3. **maya_cmds.py** : Fonctions de manipulation de géométrie, fracture Voronoï, matériaux et simulation physique.
+3. **maya_cmds.py** : Contient les fonctions qui exécutent les opérations dans Maya, notamment la sélection et la manipulation des meshes, la création des fragments Voronoi, la gestion des matériaux et la configuration de la simulation physique avec Bullet.
 4. **shelf.py** : Création de la shelf et de son bouton.
 5. **userSetup.py** : Chargement automatique de la shelf au démarrage de Maya.

@@ -275,8 +275,8 @@ class Destroyer(QWidget):
             if mesh is None:
                 mesh = maya_cmds.get_selected_mesh()
 
-            maya_cmds.clear_fracture_preview(mesh)
-            maya_cmds.validate_mesh(mesh)
+            maya_cmds.clear_fracture_preview(mesh)      # Delete the preview mesh
+            maya_cmds.validate_mesh(mesh)               # Validate the mesh
 
             # Check material assignments
             materials = maya_cmds.get_mesh_materials(mesh)
