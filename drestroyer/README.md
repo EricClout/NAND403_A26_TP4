@@ -2,7 +2,7 @@
 
 **Destroyer** est un module développé pour Autodesk Maya 2025/2026 dans le cadre du TP4 du cours NAND403.
 
-Il ajoute une interface graphique PySide6 permettant de fracturer un objet polygonal en plusieurs fragments à l'aide d'une méthode de découpage Voronoï, puis de préparer une simulation d'explosion physique à l'aide du moteur Bullet intégré à Maya.
+Il ajoute une interface graphique PySide6 permettant de fracturer un objet polygonal (Low Poly) en plusieurs fragments à l'aide d'une méthode de découpage Voronoï, puis de préparer une simulation d'explosion physique à l'aide du moteur Bullet intégré à Maya.
 
 >L'outil permet notamment de :
 1. Générer des fragments à partir d'un mesh polygonal.
@@ -54,11 +54,11 @@ Les opérations effectuées avec **Destroyer** peuvent être annulées avec **CT
 
 ## Limitations
 
-1. Mesh unique et étanche : 1 seul mesh polygonal dans l'Outliner (pas de groupe), volume fermé (watertight) sans coque ouverte, manifold, normales vers l'extérieur, Delete History + Freeze Transformations.
+1. **Destroyer** est principalement conçu pour les objets Low Poly. Le traitement des objets comportant un nombre élevé de polygones (High Poly) peut entraîner des problèmes de performance et des échecs lors des opérations de découpage.
+2. Mesh unique et étanche : 1 seul mesh polygonal dans l'Outliner (pas de groupe), volume fermé (watertight) sans coque ouverte, manifold, normales vers l'extérieur, Delete History + Freeze Transformations.
     * Conseil : lancer Mesh > Cleanup (cocher Non-manifold geometry et Lamina faces) en cas d'échec booléen.
 * Si le modèle est composé de plusieurs pièces, fusionnez-les par union booléenne (polyBoolOp), pas uniquement avec **Combine**.
 * Un seul mesh original peut être sélectionné à la fois.
-2. 
 3. Un seul **Preview** peut être fait à la fois.
 4. Il n'est pas possible de relancer **Fracture Object** directement sur un groupe `*_Destroyer` déjà fracturé, repartez toujours du mesh original.
 5. Les matériaux pris en charge sont les **standardSurface**
